@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: simone-biles-career
+expected_outcome: |
+  A single printable 8.5x11 hand-drawn-style page (HTML plus PDF) on Simone Biles' career: Olympic and World medal counts, her eponymous skills, and a comparison with other all-time great gymnasts, built from sourced data and drawn as d3 charts in a notebook-sketch style.

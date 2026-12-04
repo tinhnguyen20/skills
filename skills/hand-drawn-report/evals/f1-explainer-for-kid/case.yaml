@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: f1-explainer-for-kid
+expected_outcome: |
+  A single printable 8.5x11 hand-drawn-style page (HTML plus PDF) explaining Formula 1 for a 12-year-old: the current points system, the race-weekend format, and team dominance over time, built from researched, sourced data and drawn as d3 charts in a notebook-sketch style.

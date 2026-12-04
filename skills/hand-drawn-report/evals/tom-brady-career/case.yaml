@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: tom-brady-career
+expected_outcome: |
+  A single printable 8.5x11 hand-drawn-style page (HTML plus PDF) on Tom Brady's career: Super Bowl record, career totals and how he compares with other quarterbacks, built from researched, sourced data and drawn as d3 charts.

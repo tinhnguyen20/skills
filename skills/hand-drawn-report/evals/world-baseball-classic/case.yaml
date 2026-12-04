@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: world-baseball-classic
+expected_outcome: |
+  A single printable 8.5x11 hand-drawn-style page (HTML plus PDF) explaining the World Baseball Classic: tournament format, champions of every edition and its distinctive rules, built from researched, sourced data and drawn as d3 charts.

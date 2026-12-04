@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: solar-share-question
+expected_outcome: |
+  A single printable 8.5x11 hand-drawn-style page (HTML plus PDF) answering how much of global electricity comes from solar, how fast it is growing and which countries build the most, with up-to-date sourced figures and dated sources, drawn as d3 charts in a notebook-sketch style.
