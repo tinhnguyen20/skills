@@ -19,6 +19,8 @@
   .hd-tex .katex .mop, .hd-tex .katex .mopen, .hd-tex .katex .mclose, .hd-tex .katex .mpunct {
     font-family: 'Architects Daughter', KaTeX_Math, KaTeX_Main; font-style: normal; font-weight: 400;
   }
+  /* decimal point: the hand font's is a speck */
+  .hd-tex .katex .mord.hd-dot { font-family: Helvetica, Arial, sans-serif; font-size: 1.4em; }
   /* operators and relations: larger, so × ÷ = read at a distance */
   .hd-tex .katex .mbin, .hd-tex .katex .mrel { font-size: 1.35em; position: relative; top: 0.06em; font-family: KaTeX_Main; }
   /* composed signs such as ≠ nest these classes: scale once only */

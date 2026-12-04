@@ -146,8 +146,8 @@
 
   // ---------- text ----------
   let _ctx = null;
-  // The hand fonts draw ×, ÷ and = tiny, so they are set larger, in a plain face with open shapes.
-  const BIG_OP = /([×÷=])/, OP_SCALE = 1.4, OP_FONT = 'Helvetica, Arial, sans-serif';
+  // The hand fonts draw ×, ÷, = and the decimal point tiny, so they are set larger, in a plain face with open shapes.
+  const BIG_OP = /([×÷=]|\.(?=\d))/, OP_SCALE = 1.4, OP_FONT = 'Helvetica, Arial, sans-serif';
 
   function measure(str, o = {}) {
     if (!_ctx) _ctx = document.createElement('canvas').getContext('2d');
@@ -241,6 +241,7 @@
     probe.className = 'hd-tex';
     probe.style.fontSize = `${size}px`;
     probe.innerHTML = html;
+    probe.querySelectorAll('.mord').forEach((el) => { if (el.textContent === '.') el.classList.add('hd-dot'); });
     const box = probe.getBoundingClientRect();
     probe.style.color = color(o.color) || INK;
     probe.remove();
