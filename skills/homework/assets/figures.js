@@ -185,13 +185,13 @@
     const xStep = s.xStep ?? s.step ?? niceStep(xMax - xMin, 10);
     const yStep = s.yStep ?? s.step ?? niceStep(yMax - yMin, 10);
     const span = Math.max((xMax - xMin) / xStep, (yMax - yMin) / yStep);
-    const xLab = s.xLabelEvery ?? s.labelEvery ?? xStep * (span <= 12 ? 1 : span <= 24 ? 2 : 5);
-    const yLab = s.yLabelEvery ?? s.labelEvery ?? yStep * (span <= 12 ? 1 : span <= 24 ? 2 : 5);
+    let xLab = s.xLabelEvery ?? s.labelEvery ?? xStep * (span <= 12 ? 1 : span <= 24 ? 2 : 5);
+    let yLab = s.yLabelEvery ?? s.labelEvery ?? yStep * (span <= 12 ? 1 : span <= 24 ? 2 : 5);
     const firstQuadrant = xMin >= 0 && yMin >= 0;
     const edgeAxes = style === 'chart' || firstQuadrant;
     const m = {
       l: edgeAxes ? fs * 2.6 + (s.yLabel ? fs * 1.6 : 0) : 14,
-      r: 16 + (style === 'plane' && s.xLabel ? fs * 1.2 : 0),
+      r: Math.max(16, String(s.xFormat ? s.xFormat(xMax) : fmtNum(xMax, {})).length * (s.tickSize || fs * 0.9) * 0.33 + 2) + (style === 'plane' && s.xLabel ? fs * 1.2 : 0),
       t: (s.title ? fs * 1.8 : 12) + (style === 'plane' && s.yLabel && !edgeAxes ? fs * 1.2 : 0),
       b: edgeAxes ? fs * 1.8 + (s.xLabel ? fs * 1.6 : 0) : 14,
     };
@@ -202,6 +202,14 @@
     const x = d3.scaleLinear([xMin, xMax], [x0, x0 + pw]);
     const y = d3.scaleLinear([yMin, yMax], [y0 + ph, y0]);
     const g = svg.append('g');
+
+    // Axis numbers that would collide are thinned (every 2nd, 5th, …), even when the spec asks for more.
+    const size = s.tickSize || fs * 0.9;
+    const thin = (every, unit, need) => every * ([1, 2, 4, 5, 10, 20, 50, 100].find((k) => every * k * unit >= need(every * k)) || 100);
+    const widest = (min, max, format) => (every) => Math.max(...range(Math.ceil(min / every) * every, max, every).map((v) => String(format ? format(v) : fmtNum(v, {})).length), 1) * size * 0.65 + 6;
+    xLab = thin(xLab, ux, widest(xMin, xMax, s.xFormat));
+    yLab = thin(yLab, uy, () => size * 1.35);
+    const first = (min, every) => Math.ceil(min / every - 1e-9) * every;
 
     if (s.title) label(ctx, g, x0 + pw / 2, 4, s.title, { baseline: 'top', weight: 700 });
     // grid
@@ -226,18 +234,18 @@
     const tfs = s.tickSize || fs * 0.9;
     const fmtX = (v) => s.xFormat ? s.xFormat(v) : fmtNum(v, {});
     const fmtY = (v) => s.yFormat ? s.yFormat(v) : fmtNum(v, {});
-    for (const v of range(xMin, xMax, xLab)) {
+    for (const v of range(first(xMin, xLab), xMax, xLab)) {
       if (!edgeAxes && near(v, ax)) continue;
       g.append('line').attr('x1', x(v)).attr('x2', x(v)).attr('y1', y(ay) - 4).attr('y2', y(ay) + 4).attr('stroke', INK).attr('stroke-width', 1.5);
       label(ctx, g, x(v), y(ay) + 7, fmtX(v), { baseline: 'top', size: tfs, halo: !edgeAxes });
     }
-    for (const v of range(yMin, yMax, yLab)) {
+    for (const v of range(first(yMin, yLab), yMax, yLab)) {
       if (!edgeAxes && near(v, ay)) continue;
       if (edgeAxes && near(v, yMin) && near(xMin, 0) && near(yMin, 0) && style === 'plane') continue;
       g.append('line').attr('y1', y(v)).attr('y2', y(v)).attr('x1', x(ax) - 4).attr('x2', x(ax) + 4).attr('stroke', INK).attr('stroke-width', 1.5);
       label(ctx, g, x(ax) - 8, y(v), fmtY(v), { anchor: 'end', size: tfs, halo: !edgeAxes });
     }
-    if (!edgeAxes && ax === 0 && ay === 0) label(ctx, g, x(0) - 7, y(0) + 6, '0', { anchor: 'end', baseline: 'top', size: tfs, halo: true });
+    if (!edgeAxes && ax === 0 && ay === 0 && ux * xLab >= tfs * 2.4 && uy * yLab >= tfs * 2.4) label(ctx, g, x(0) - 7, y(0) + 6, '0', { anchor: 'end', baseline: 'top', size: tfs, halo: true });
     // axis titles
     if (s.xLabel) {
       if (edgeAxes) label(ctx, g, x0 + pw / 2, y0 + ph + tfs + 16, s.xLabel, { baseline: 'top' });
