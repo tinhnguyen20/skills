@@ -35,7 +35,8 @@ const C = { board: 'tan', hot: 'crimson', cool: 'gold', human: 'teal', machine: 
 HD.page({ seed: 11 }, (hd) => {
   hd.title('Chess, explained', { sub: '32 pieces, 64 squares, more games than there are atoms' });
 
-  // ---------- 2. Headline numbers: readable from across the room ----------
+  // ---------- 2. Headline numbers: optional, use where they help the reader ----------
+  // If they add nothing, delete this block and let the hero start here.
   const keys = hd.panel(40, 112, 736, 120);
   [['20', 'opening moves', 'teal'], ['400', 'games after one move each', 'teal'], ['2882', "Carlsen's peak rating", 'crimson']]
     .forEach(([v, c, col], i) => hd.stat(keys, 122 + i * 245, 14, v, c, { size: 44, color: col, anchor: 'middle', width: 220 }));

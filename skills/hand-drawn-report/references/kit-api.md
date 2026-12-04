@@ -63,11 +63,29 @@ Options for every shape:
 - `color`, `spacing` (0.4)
 - `narrow: true`: the condensed font, for tight ticks
 - `rotate`: degrees; `tilt`: random wobble (±0.5° by default; `0` for axis labels)
-- `halo: true | px`: a paper-coloured outline, for text sitting on a fill
+- `halo: true | px`: a paper-coloured outline, to separate text from lines or gridlines. Text over a coloured or shaded shape gets a white border automatically (draw the shape first, then the text).
 
 `bold` has no effect. Set text in ink, crimson, navy or forest; gold, yellow, orange and sky wash out at a distance.
 
 **`hd.measure(str, o)`** returns the width in px. **`hd.wrap(str, width, o)`** returns the wrapped lines.
+
+## Formulas
+
+**`hd.math(g, x, y, tex, { size, anchor, color })`** typesets LaTeX with KaTeX, with letters and digits in the page's hand font and enlarged operators. `y` is the **top**; `size` defaults to 22. Returns `{ x, y, w, h }`: place what follows at `y + h + 16`.
+
+```js
+hd.math(p, p.w / 2, p.top + 8, [
+  String.raw`L = \frac{1}{2} \times \rho \times v^2 \times S \times C_L`,
+  String.raw`\text{glide ratio} = \text{distance} \div \text{height}`
+], { anchor: 'middle', size: 22 });
+```
+
+- Write it with `String.raw`, so backslashes survive.
+- Any KaTeX math works (`\frac`, `\sqrt`, `\sum`, `\int`, Greek…). `*` and `\cdot` are drawn as ×. Invalid source throws.
+- An array stacks the lines with their first `=` (or `\approx`, `\le`…) aligned. Pass related formulas in one call.
+- Letters keep their case. Put words in `\text{}`.
+- No white border is added: keep formulas off coloured shapes.
+- The layout report treats the whole formula as one block.
 
 ## Annotation
 

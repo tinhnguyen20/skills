@@ -89,7 +89,8 @@
         hachureAngle: (o.angle ?? -41) + jitter(5)
       });
     }
-    if (o.dash) out.strokeLineDash = Array.isArray(o.dash) ? o.dash : [4, 3];
+    // One stroke only when dashed: two sketch passes read as two separate dashed lines.
+    if (o.dash) Object.assign(out, { strokeLineDash: Array.isArray(o.dash) ? o.dash : [4, 3], disableMultiStroke: true });
     return Object.assign(out, o.rough || {});
   }
 
@@ -116,6 +117,14 @@
       }
     });
     if (o.title) node.setAttribute('data-label', o.title);
+    // An invisible exact outline of every coloured shape, so haloOverColor() can find text sitting on it.
+    // A fixed seed leaves the wobble of later shapes unchanged.
+    if (ro.fill && ro.fill.toLowerCase() !== PAPER) {
+      const hit = make({ seed: 1, roughness: 0, bowing: 0, stroke: 'none', fill: '#000', fillStyle: 'solid' });
+      hit.setAttribute('class', 'hd-hit');
+      hit.setAttribute('visibility', 'hidden');
+      s.node().appendChild(hit);
+    }
     s.node().appendChild(node);
     return d3.select(node);
   }
@@ -137,12 +146,18 @@
 
   // ---------- text ----------
   let _ctx = null;
+  // The hand fonts draw ×, ÷, = and the decimal point tiny, so they are set larger, in a plain face with open shapes.
+  const BIG_OP = /([×÷=]|\.(?=\d))/, OP_SCALE = 1.4, OP_FONT = 'Helvetica, Arial, sans-serif';
+
   function measure(str, o = {}) {
     if (!_ctx) _ctx = document.createElement('canvas').getContext('2d');
-    _ctx.font = `400 ${o.size ?? 14}px ${o.narrow ? NARROW : FONT}`;
     _ctx.letterSpacing = `${o.spacing ?? 0.4}px`;
     const s = o.upper === false ? String(str) : String(str).toUpperCase();
-    return _ctx.measureText(s).width;
+    const size = o.size ?? 14;
+    return s.split(BIG_OP).reduce((w, part, i) => {
+      _ctx.font = i % 2 ? `400 ${size * OP_SCALE}px ${OP_FONT}` : `400 ${size}px ${o.narrow ? NARROW : FONT}`;
+      return w + (part ? _ctx.measureText(part).width : 0);
+    }, 0);
   }
   function wrap(str, width, o) {
     const out = [];
@@ -177,7 +192,15 @@
       .attr('letter-spacing', o.spacing ?? 0.4)
       .attr('fill', color(o.color) || INK)
       .attr('text-anchor', ANCHOR[o.anchor || 'start']);
-    lines.forEach((ln, i) => t.append('tspan').attr('x', x).attr('y', y0 + i * lh).text(ln));
+    lines.forEach((ln, i) => {
+      const row = t.append('tspan').attr('class', 'hd-ln').attr('x', x).attr('y', y0 + i * lh);
+      if (!BIG_OP.test(ln)) return row.text(ln);
+      ln.split(BIG_OP).forEach((part, j) => {
+        if (!part) return;
+        const span = row.append('tspan').text(part);
+        if (j % 2) span.attr('font-size', size * OP_SCALE).attr('font-family', OP_FONT);
+      });
+    });
     const rot = (o.rotate ?? 0) + jitter(o.tilt ?? 0.5);
     if (rot) t.attr('transform', `rotate(${rot.toFixed(2)},${x},${y})`);
     // No added stroke or synthetic bold: fattened letters bleed into each other. Emphasis comes from size.
@@ -188,6 +211,74 @@
         .attr('stroke-width', o.halo === true ? 3 : o.halo).attr('stroke-opacity', 0.85);
     }
     return t;
+  }
+
+  // ---------- formulas ----------
+  // KaTeX does the LaTeX layout; template.html swaps its letters and digits to the page's hand font.
+  const KATEX_FONTS = ['16px KaTeX_Main', 'italic 16px KaTeX_Math', '16px KaTeX_Size1', '16px KaTeX_Size2', '16px KaTeX_Size3', '16px KaTeX_Size4'];
+
+  // Puts & before the first top-level relation, so the lines of `aligned` line up on it.
+  function alignAtRelation(src) {
+    const rel = /^(=|<|>|\\(approx|le|leq|ge|geq|ne|neq|to)(?![A-Za-z]))/;
+    for (let i = 0, depth = 0; i < src.length; i++) {
+      if (!depth && rel.test(src.slice(i))) return src.slice(0, i) + '&' + src.slice(i);
+      if (src[i] === '{') depth++;
+      else if (src[i] === '}') depth--;
+      else if (src[i] === '\\') i++;
+    }
+    return '&' + src;
+  }
+
+  // hd.math(g, x, y, tex | [tex, …], o): y is the top. An array is stacked with its relation signs aligned.
+  function math(g, x, y, tex, o = {}) {
+    finite('math', x, y);
+    if (typeof katex === 'undefined') throw new Error('HD.math: KaTeX failed to load (check network / CDN)');
+    const size = o.size ?? 22;
+    const lines = [].concat(tex).map((s) => String(s).replace(/\\cdot(?![A-Za-z])|\*/g, '\\times '));
+    const src = lines.length > 1 ? `\\begin{aligned}${lines.map(alignAtRelation).join('\\\\[0.4em]')}\\end{aligned}` : lines[0];
+    const html = katex.renderToString(`\\displaystyle ${src}`, { throwOnError: true, output: 'html' });
+    const probe = document.body.appendChild(document.createElement('div'));
+    probe.className = 'hd-tex';
+    probe.style.fontSize = `${size}px`;
+    probe.innerHTML = html;
+    probe.querySelectorAll('.mord').forEach((el) => { if (el.textContent === '.') el.classList.add('hd-dot'); });
+    const box = probe.getBoundingClientRect();
+    probe.style.color = color(o.color) || INK;
+    probe.remove();
+    const w = Math.ceil(box.width) + 2, h = Math.ceil(box.height) + 2;
+    if (w <= 2) throw new Error(`HD.math: nothing to draw for "${lines.join(' ; ')}"`);
+    const anchor = ANCHOR[o.anchor || 'start'];
+    const left = x - (anchor === 'middle' ? w / 2 : anchor === 'end' ? w : 0);
+    const grp = sel(g).append('g').attr('class', 'hd-math').attr('data-tex', lines.join(' ; ')).attr('data-size', size);
+    const fo = grp.append('foreignObject').attr('x', left).attr('y', y).attr('width', w).attr('height', h).style('overflow', 'visible');
+    fo.node().appendChild(probe);
+    return { g: grp, x: left, y, w, h };
+  }
+
+  // Gives every label that sits on a coloured shape a white border. Runs once the page is drawn,
+  // so it also catches text placed by notes, stats, axes and the page code itself.
+  function haloOverColor() {
+    const node = svg.node();
+    const hits = [...node.querySelectorAll('.hd-hit path')].map((el) => ({ el, r: el.getBoundingClientRect(), inv: el.getScreenCTM().inverse() }));
+    node.querySelectorAll('text.hd-text').forEach((t) => {
+      if (!t.textContent.trim() || t.closest('.hd-icon')) return;
+      const r = t.getBoundingClientRect();
+      const points = [0.04, 0.2, 0.35, 0.5, 0.65, 0.8, 0.96].flatMap((fx) => [0.3, 0.5, 0.7].map((fy) => [r.left + fx * r.width, r.top + fy * r.height]));
+      const onColor = hits.some((h) =>
+        (h.el.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING) && // drawn beneath the text
+        h.r.left < r.right && h.r.right > r.left && h.r.top < r.bottom && h.r.bottom > r.top &&
+        points.some(([x, y]) => h.el.isPointInFill(new DOMPoint(x, y).matrixTransform(h.inv))));
+      if (!onColor) return;
+      let under = t.previousElementSibling; // a halo the page asked for is reused
+      if (!under || !under.classList.contains('hd-halo')) {
+        under = t.cloneNode(true);
+        under.setAttribute('class', 'hd-halo');
+        t.parentNode.insertBefore(under, t);
+      }
+      const width = Math.max(4, +t.getAttribute('font-size') * 0.28, +under.getAttribute('stroke-width') || 0);
+      Object.entries({ stroke: '#fff', fill: '#fff', 'stroke-width': width, 'stroke-opacity': 1, 'stroke-linejoin': 'round' })
+        .forEach(([name, v]) => under.setAttribute(name, v));
+    });
   }
 
   // ---------- annotation ----------
@@ -369,7 +460,7 @@
     const size = o.size ?? 48, anchor = o.anchor || 'start', width = o.width ?? 150;
     text(g, x, y, value, { size, anchor, color: o.color, bold: true, valign: 'top', tilt: 0.3 });
     const c = text(g, x, y + size * 1.45, caption, { size: o.captionSize ?? 15, anchor, width, valign: 'top' });
-    const n = c.selectAll('tspan').size();
+    const n = c.selectAll('tspan.hd-ln').size();
     return { w: Math.max(width, measure(value, { size })), h: size * 1.45 + n * (o.captionSize ?? 15) * 1.2 };
   }
 
@@ -691,12 +782,18 @@
     const box = (r) => ({ x: (r.left - sr.left) * k, y: (r.top - sr.top) * k, w: r.width * k, h: r.height * k });
     const r1 = (v) => Math.round(v * 10) / 10;
     const items = [...node.querySelectorAll('text.hd-text')]
-      .filter((t) => t.textContent.trim())
+      .filter((t) => t.textContent.trim() && !t.closest('.hd-math'))
       .map((t) => {
-        const spans = t.querySelectorAll('tspan');
+        const spans = t.querySelectorAll('tspan.hd-ln');
         const label = (spans.length ? [...spans].map((n) => n.textContent).join(' ') : t.textContent).trim();
         return { el: t, text: label.slice(0, 48), full: label, b: box(t.getBoundingClientRect()), size: +t.getAttribute('font-size') };
       });
+
+    node.querySelectorAll('.hd-math').forEach((m) => {
+      const tex = m.getAttribute('data-tex');
+      const words = [...tex.matchAll(/\\text\{([^}]*)\}/g)].map((q) => q[1]).join(' ');
+      items.push({ el: m, text: tex.slice(0, 48), full: words, b: box(m.getBoundingClientRect()), size: +m.getAttribute('data-size') });
+    });
 
     items.forEach((it) => {
       const { x, y, w, h } = it.b;
@@ -715,11 +812,16 @@
 
     // text-on-text collisions
     const tol = 1.5;
+    const MIN_GAP = 6;
     for (let i = 0; i < items.length; i++) {
       for (let j = i + 1; j < items.length; j++) {
         const a = items[i].b, b = items[j].b;
         const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
         const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+        // Side by side on one line with almost no space: they read as one word.
+        if (ox <= tol && ox > -MIN_GAP && oy > Math.min(a.h, b.h) / 2) {
+          report.errors.push({ type: 'text-crowded', a: items[i].text, b: items[j].text, gap: r1(-ox), minimum: MIN_GAP, at: [r1(Math.min(a.x, b.x)), r1(a.y)] });
+        }
         if (ox > tol && oy > tol + 1) {
           report.errors.push({ type: 'text-overlap', a: items[i].text, b: items[j].text, overlap: [r1(ox), r1(oy)], at: [r1(Math.max(a.x, b.x)), r1(Math.max(a.y, b.y))] });
           if (DEBUG) [a, b].forEach((q) => root.append('rect').attr('class', 'hd-debug').attr('x', q.x).attr('y', q.y).attr('width', q.w).attr('height', q.h).attr('fill', 'none').attr('stroke', 'red'));
@@ -845,10 +947,12 @@
     try {
       if (typeof d3 === 'undefined' || typeof rough === 'undefined') throw new Error('d3 or rough.js failed to load (check network / CDN)');
       await Promise.all([`14px 'Architects Daughter'`, `14px 'Patrick Hand SC'`].map((f) => document.fonts.load(f))).catch(() => {});
+      await Promise.all(KATEX_FONTS.map((f) => document.fonts.load(f))).catch(() => {});
       await document.fonts.ready;
       if (cfg.seed != null) { _s = cfg.seed; _seed = (cfg.seed % 1000) + 7; }
       setupSheet(cfg);
       drawFn(HD);
+      haloOverColor();
       checkLayout();
       report.rendered = true;
     } catch (e) {
@@ -863,7 +967,7 @@
     W, H, MARGIN, INK, GRAPHITE, PAPER, PENCILS, FONT, NARROW,
     page, panel, title, footer,
     rect, circle, ellipse, polygon, path, curve, line, polyline,
-    text, stat, track, flag, car, gymnast, compass, measure, wrap: (s, w, o = {}) => wrap(o.upper === false ? s : String(s).toUpperCase(), w, { ...o, upper: false }),
+    text, math, stat, track, flag, car, gymnast, compass, measure, wrap: (s, w, o = {}) => wrap(o.upper === false ? s : String(s).toUpperCase(), w, { ...o, upper: false }),
     arrow, note, underline, loop, brace, axis, icon, units,
     color, rand, jitter,
     get root() { return root; }, get svg() { return svg; }, get defs() { return defs; }, get rc() { return rc; },
