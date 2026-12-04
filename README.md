@@ -59,7 +59,7 @@ Add `disable-model-invocation: true` to the frontmatter if the skill should only
 
 Researches a topic and turns it into a one-page hand-drawn visual explainer, delivered as HTML and a print-ready PDF.
 
-- **Example prompt:** "Make a hand-drawn explainer page about how the internet works."
+- **Example prompt:** "Make a hand-drawn page comparing LeBron's years on the Cavaliers, Heat and Lakers."
 - **Requirements:** Python 3, Google Chrome or Chromium (set `CHROME=/path/to/chrome` if it isn't found), and network access.
 - **Evals:** test cases and graders are in `skills/hand-drawn-report/evals/`.
 

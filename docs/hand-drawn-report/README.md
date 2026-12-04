@@ -15,7 +15,7 @@ Install the skill as described in the [repo README](../../README.md#setup).
 
 Type `/hand-drawn-report <topic>`, or just ask:
 
-- "Make a hand-drawn explainer page about how the internet works."
+- "Make a hand-drawn page comparing LeBron's years on the Cavaliers, Heat and Lakers."
 - "How do planes fly? Put it all on one page I can print."
 
 Claude asks a few questions first. Answer them in your request to skip them.
@@ -36,9 +36,9 @@ Pictures of people and places come only from a photo you supply. A traced photo 
 
 ## Examples
 
-| How the internet works | How do planes fly? |
-| --- | --- |
-| <img src="examples/internet.png" width="400" alt="One-page explainer on how the internet works"> | <img src="examples/planes.png" width="400" alt="One-page explainer on how planes fly"> |
-| [HTML](examples/how-the-internet-works.html) | [PDF](examples/how-planes-fly.pdf) · [HTML](examples/how-planes-fly.html) |
+| LeBron: three jerseys | How do planes fly? | Survivor: who gets to win? |
+| --- | --- | --- |
+| <img src="examples/lebron.png" width="280" alt="One-page comparison of LeBron's years with three teams"> | <img src="examples/planes.png" width="280" alt="One-page explainer on how planes fly"> | <img src="examples/survivor.png" width="280" alt="One-page analysis of race and gender in Survivor challenges and votes"> |
+| [PDF](examples/lebron-three-teams-v2.pdf) · [HTML](examples/lebron-three-teams-v2.html) | [PDF](examples/how-planes-fly.pdf) · [HTML](examples/how-planes-fly.html) | [PDF](examples/survivor-race-gender.pdf) · [HTML](examples/survivor-race-gender.html) |
 
 GitHub shows HTML files as source. Download one and open it in a browser to view it.
