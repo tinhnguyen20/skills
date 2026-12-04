@@ -9,11 +9,25 @@
 <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Patrick+Hand+SC&display=block" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <style>
+  /* Formulas: KaTeX layout in the hand font (KaTeX fonts only fill in missing glyphs, such as Greek). */
+  .hd-tex { display: inline-block; white-space: nowrap; line-height: 1.2; padding: 1px; }
+  .hd-tex .katex { font-size: 1em; }
+  .hd-tex .katex .mord, .hd-tex .katex .mord *:not(.delimsizing):not(.sqrt):not(.vlist-s):not(.mbin):not(.mrel),
+  .hd-tex .katex .mop, .hd-tex .katex .mopen, .hd-tex .katex .mclose, .hd-tex .katex .mpunct {
+    font-family: 'Architects Daughter', KaTeX_Math, KaTeX_Main; font-style: normal; font-weight: 400;
+  }
+  /* operators and relations: larger, so × ÷ = read at a distance */
+  .hd-tex .katex .mbin, .hd-tex .katex .mrel { font-size: 1.35em; position: relative; top: 0.06em; font-family: KaTeX_Main; }
+  /* composed signs such as ≠ nest these classes: scale once only */
+  .hd-tex .katex :is(.mbin, .mrel) :is(.mbin, .mrel) { font-size: 1em; top: 0; }
+  .hd-tex .katex :is(.mbin, .mrel) * { font-family: KaTeX_Main; }
   @page { size: 8.5in 11in; margin: 0; }
   html, body { margin: 0; padding: 0; }
   #sheet { width: 8.5in; height: 11in; overflow: hidden; position: relative; background: #fdfdfa; }
-  #sheet svg { display: block; width: 8.5in; height: 11in; }
+  #sheet > svg { display: block; width: 8.5in; height: 11in; }
   @media screen {
     html.preview body { background: #e8e5df; padding: 24px 0 40px; }
     html.preview #sheet { margin: 0 auto; box-shadow: 0 2px 16px rgba(0, 0, 0, .18); }
