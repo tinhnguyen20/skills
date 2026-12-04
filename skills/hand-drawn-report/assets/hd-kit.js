@@ -89,7 +89,8 @@
         hachureAngle: (o.angle ?? -41) + jitter(5)
       });
     }
-    if (o.dash) out.strokeLineDash = Array.isArray(o.dash) ? o.dash : [4, 3];
+    // One stroke only when dashed: two sketch passes read as two separate dashed lines.
+    if (o.dash) Object.assign(out, { strokeLineDash: Array.isArray(o.dash) ? o.dash : [4, 3], disableMultiStroke: true });
     return Object.assign(out, o.rough || {});
   }
 
@@ -715,11 +716,16 @@
 
     // text-on-text collisions
     const tol = 1.5;
+    const MIN_GAP = 6;
     for (let i = 0; i < items.length; i++) {
       for (let j = i + 1; j < items.length; j++) {
         const a = items[i].b, b = items[j].b;
         const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
         const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+        // Side by side on one line with almost no space: they read as one word.
+        if (ox <= tol && ox > -MIN_GAP && oy > Math.min(a.h, b.h) / 2) {
+          report.errors.push({ type: 'text-crowded', a: items[i].text, b: items[j].text, gap: r1(-ox), minimum: MIN_GAP, at: [r1(Math.min(a.x, b.x)), r1(a.y)] });
+        }
         if (ox > tol && oy > tol + 1) {
           report.errors.push({ type: 'text-overlap', a: items[i].text, b: items[j].text, overlap: [r1(ox), r1(oy)], at: [r1(Math.max(a.x, b.x)), r1(Math.max(a.y, b.y))] });
           if (DEBUG) [a, b].forEach((q) => root.append('rect').attr('class', 'hd-debug').attr('x', q.x).attr('y', q.y).attr('width', q.w).attr('height', q.h).attr('fill', 'none').attr('stroke', 'red'));
