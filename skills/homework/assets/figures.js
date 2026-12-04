@@ -6,7 +6,7 @@
  */
 (function () {
   'use strict';
-  const INK = '#1d2433', MUTED = '#5b6573', GRID = '#e3e7ec', GRID2 = '#c5ccd5', KEY = '#d62828';
+  const INK = '#1d2433', MUTED = '#5b6573', GRID = '#cdd3da', GRID2 = '#9aa3ae', KEY = '#d62828';
   const SERIES = ['#2a6fdb', '#e4572e', '#17a398', '#f3a712', '#8e5bd6', '#6c757d'];
   let uid = 0;
 
@@ -256,6 +256,12 @@
       cg.append('path').attr('d', d3.line()(p.points.map(([a, b]) => [x(a), y(b)])) + 'Z')
         .attr('fill', p.fill || ctx.colors.light).attr('fill-opacity', p.opacity ?? 0.5).attr('stroke', p.color || SERIES[i % 6]).attr('stroke-width', 2);
     });
+    // Colour is lost on a black-and-white printer, so when several lines share a plot each also gets its own
+    // dash pattern (and each data series its own marker), unless the spec sets `dashed` itself.
+    const curves = [...(s.functions || []), ...(s.lines || []), ...(s.series || []).filter((sr) => sr.line !== false)];
+    const autoDash = curves.length > 1 && !curves.some((c) => c.dashed !== undefined);
+    let nth = 0;
+    const dashFor = (c, fixed) => { const d = autoDash ? [null, '12 6', '3 5', '12 5 3 5'][nth++ % 4] : null; return c.dashed ? fixed : d; };
     (s.functions || []).forEach((f, i) => {
       const fn = typeof f.fn === 'function' ? f.fn : new Function('x', 'return (' + f.fn + ');');
       const [a, b] = f.domain || [xMin, xMax];
@@ -263,7 +269,7 @@
       const line = d3.line().defined(([, yv]) => Number.isFinite(yv) && yv >= yMin - (yMax - yMin) && yv <= yMax + (yMax - yMin)).x(([xv]) => x(xv)).y(([, yv]) => y(yv));
       const col = f.color || SERIES[i % 6];
       const p = cg.append('path').attr('d', line(pts)).attr('fill', 'none').attr('stroke', col).attr('stroke-width', f.width || 3);
-      if (f.dashed) p.attr('stroke-dasharray', '8 6');
+      p.attr('stroke-dasharray', dashFor(f, '8 6'));
       if (f.label) {
         const vis = pts.filter(([xv, yv]) => yv >= yMin && yv <= yMax && xv >= xMin && xv <= xMax);
         const lp = f.labelAt !== undefined ? [f.labelAt, fn(f.labelAt)] : vis[Math.floor(vis.length * 0.85)] || vis[vis.length - 1];
@@ -277,16 +283,20 @@
       if (near(a1, a2)) p = [[a1, yMin], [a1, yMax]];
       else { const k = (b2 - b1) / (a2 - a1); p = [[xMin, b1 + k * (xMin - a1)], [xMax, b1 + k * (xMax - a1)]]; }
       const e = cg.append('line').attr('x1', x(p[0][0])).attr('y1', y(p[0][1])).attr('x2', x(p[1][0])).attr('y2', y(p[1][1])).attr('stroke', col).attr('stroke-width', l.width || 3);
-      if (l.dashed) e.attr('stroke-dasharray', '8 6');
+      e.attr('stroke-dasharray', dashFor(l, '8 6'));
     });
     (s.series || []).forEach((sr, i) => {
       const col = sr.color || SERIES[i % 6];
       const pts = sr.points.map(([a, b]) => [x(a), y(b)]);
       if (sr.line !== false) {
         const p = cg.append('path').attr('d', d3.line()(pts)).attr('fill', 'none').attr('stroke', col).attr('stroke-width', sr.width || 3).attr('stroke-linejoin', 'round');
-        if (sr.dashed) p.attr('stroke-dasharray', '8 6');
+        p.attr('stroke-dasharray', dashFor(sr, '8 6'));
       }
-      if (sr.markers !== false) pts.forEach(([px, py]) => dot(cg, px, py, { color: col, r: 4.5 }));
+      if (sr.markers !== false) pts.forEach(([px, py]) => {
+        const shape = [null, d3.symbolSquare, d3.symbolTriangle, d3.symbolDiamond][i % 4];
+        if (!shape) dot(cg, px, py, { color: col, r: 4.5 });
+        else cg.append('path').attr('transform', `translate(${px},${py})`).attr('d', d3.symbol(shape, 90)()).attr('fill', col);
+      });
       if (sr.name) {
         const [lx, ly] = sr.labelAt ? [x(sr.labelAt[0]), y(sr.labelAt[1])] : pts[pts.length - 1];
         label(ctx, g, lx + 8, ly - 6, sr.name, { anchor: sr.labelAnchor || 'start', baseline: 'bottom', color: col, halo: true });
