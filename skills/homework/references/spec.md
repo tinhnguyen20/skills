@@ -143,6 +143,8 @@ Keep prompts short and concrete. Bold the one word that changes the question ("*
 
 Colours: the shared palette lives in `ctx.colors` (`ink`, `accent`, `light`, `series[0..5]`, `key`). Use `color: '#2a6fdb'` on series, points and functions when two things must be told apart, and name each in a label, not only by colour.
 
+Sheets are often printed in black and white. Several lines on one plot get different dash patterns and markers automatically. Elsewhere (custom figures, bar or fraction colours), tell things apart by label, shade, dash or shape, and never refer to a colour in a prompt.
+
 ## Custom figures
 
 Use a custom figure for anything the library lacks: forces on a block, a circuit, a food web, a cell, a balance scale, a tape diagram, an area model.
