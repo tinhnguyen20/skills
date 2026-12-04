@@ -49,11 +49,13 @@ description: What the skill does and when to use it.
 Instructions for Claude.
 ```
 
-Add `disable-model-invocation: true` to the frontmatter if the skill should only run when you type it. Keep supporting files in the skill folder (`scripts/`, `references/`, `assets/`, `evals/`), then link the folder as above and add it to the list below.
+Add `disable-model-invocation: true` to the frontmatter if the skill should only run when you type it. Keep supporting files in the skill folder (`scripts/`, `references/`, `assets/`, `evals/`), then link the folder as above and add it to the list below. Put its usage guide in `docs/<skill-name>/README.md` and sample outputs in `docs/<skill-name>/examples/`, at the repo root rather than in the skill folder, so they stay out of the installed skill.
 
 # Reference
 
 ## hand-drawn-report
+
+[Usage guide and examples](docs/hand-drawn-report/README.md)
 
 Researches a topic and turns it into a one-page hand-drawn visual explainer, delivered as HTML and a print-ready PDF.
 
@@ -62,6 +64,8 @@ Researches a topic and turns it into a one-page hand-drawn visual explainer, del
 - **Evals:** test cases and graders are in `skills/hand-drawn-report/evals/`.
 
 ## homework
+
+[Usage guide and examples](docs/homework/README.md)
 
 Creates and grades K–12 math and science practice worksheets. `create` builds an interactive HTML page for an iPad, a printable PDF and a teacher answer key with a rubric. `check` grades a finished copy and returns a marked copy with hints, plus a report for the parent or teacher.
 
