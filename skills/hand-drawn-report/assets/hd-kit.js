@@ -117,6 +117,14 @@
       }
     });
     if (o.title) node.setAttribute('data-label', o.title);
+    // An invisible exact outline of every coloured shape, so haloOverColor() can find text sitting on it.
+    // A fixed seed leaves the wobble of later shapes unchanged.
+    if (ro.fill && ro.fill.toLowerCase() !== PAPER) {
+      const hit = make({ seed: 1, roughness: 0, bowing: 0, stroke: 'none', fill: '#000', fillStyle: 'solid' });
+      hit.setAttribute('class', 'hd-hit');
+      hit.setAttribute('visibility', 'hidden');
+      s.node().appendChild(hit);
+    }
     s.node().appendChild(node);
     return d3.select(node);
   }
@@ -189,6 +197,32 @@
         .attr('stroke-width', o.halo === true ? 3 : o.halo).attr('stroke-opacity', 0.85);
     }
     return t;
+  }
+
+  // Gives every label that sits on a coloured shape a white border. Runs once the page is drawn,
+  // so it also catches text placed by notes, stats, axes and the page code itself.
+  function haloOverColor() {
+    const node = svg.node();
+    const hits = [...node.querySelectorAll('.hd-hit path')].map((el) => ({ el, r: el.getBoundingClientRect(), inv: el.getScreenCTM().inverse() }));
+    node.querySelectorAll('text.hd-text').forEach((t) => {
+      if (!t.textContent.trim() || t.closest('.hd-icon')) return;
+      const r = t.getBoundingClientRect();
+      const points = [0.04, 0.2, 0.35, 0.5, 0.65, 0.8, 0.96].flatMap((fx) => [0.3, 0.5, 0.7].map((fy) => [r.left + fx * r.width, r.top + fy * r.height]));
+      const onColor = hits.some((h) =>
+        (h.el.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING) && // drawn beneath the text
+        h.r.left < r.right && h.r.right > r.left && h.r.top < r.bottom && h.r.bottom > r.top &&
+        points.some(([x, y]) => h.el.isPointInFill(new DOMPoint(x, y).matrixTransform(h.inv))));
+      if (!onColor) return;
+      let under = t.previousElementSibling; // a halo the page asked for is reused
+      if (!under || !under.classList.contains('hd-halo')) {
+        under = t.cloneNode(true);
+        under.setAttribute('class', 'hd-halo');
+        t.parentNode.insertBefore(under, t);
+      }
+      const width = Math.max(4, +t.getAttribute('font-size') * 0.28, +under.getAttribute('stroke-width') || 0);
+      Object.entries({ stroke: '#fff', fill: '#fff', 'stroke-width': width, 'stroke-opacity': 1, 'stroke-linejoin': 'round' })
+        .forEach(([name, v]) => under.setAttribute(name, v));
+    });
   }
 
   // ---------- annotation ----------
@@ -855,6 +889,7 @@
       if (cfg.seed != null) { _s = cfg.seed; _seed = (cfg.seed % 1000) + 7; }
       setupSheet(cfg);
       drawFn(HD);
+      haloOverColor();
       checkLayout();
       report.rendered = true;
     } catch (e) {

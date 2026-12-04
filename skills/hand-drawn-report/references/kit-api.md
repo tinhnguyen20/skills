@@ -63,7 +63,7 @@ Options for every shape:
 - `color`, `spacing` (0.4)
 - `narrow: true`: the condensed font, for tight ticks
 - `rotate`: degrees; `tilt`: random wobble (±0.5° by default; `0` for axis labels)
-- `halo: true | px`: a paper-coloured outline, for text sitting on a fill
+- `halo: true | px`: a paper-coloured outline, to separate text from lines or gridlines. Text over a coloured or shaded shape gets a white border automatically (draw the shape first, then the text).
 
 `bold` has no effect. Set text in ink, crimson, navy or forest; gold, yellow, orange and sky wash out at a distance.
 
