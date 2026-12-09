@@ -20,7 +20,9 @@
 | `subtitle` | one line under the title |
 | `slug` | file and folder name, e.g. `fractions-number-line-g3`; derived from the title if missing |
 | `grade` | `'K'`, `1`–`12` or `'college'`; picks the grade band (type size, spacing, work space, font) |
-| `subject`, `topic` | shown in the header ("Grade 3 · Math · Fractions") |
+| `lang` | `'en'` (default), `'vi'`, `'es'`, …: page language, letters loaded for the font, and the words the page itself uses (Name, Date, Score, Answer:, …). English and Vietnamese are built in; for another language add `ui: {…}` (see `languages.md`). Also changes how `check` treats accent marks |
+| `ui` | `{ name: 'Nombre', date: 'Fecha', … }` overrides single words; keys are listed at the top of `assets/render.js` (`UI.en`) |
+| `subject`, `topic` | shown in the header ("Grade 3 · Math · Fractions"); write them in the worksheet's language |
 | `difficulty` | `easy` · `on-level` · `challenge` · `mixed` (for the key; you write the questions to match) |
 | `mode` | `electronic` (iPad HTML plus Pencil PDF; work boxes at 85%) or `print` (paper; full work boxes) |
 | `minutes` | estimated time, shown in the header |
@@ -37,6 +39,8 @@ sections: [
 ```
 
 A worksheet without parts can use `questions: [ … ]` in place of `sections`.
+
+A section can also carry `passage: '…'` (blank line = new paragraph) and `passageTitle`: a short text in a box under the section title, for reading questions. Keep it to what fits on a page with its questions (60–100 words for grades 3–5).
 
 Questions are numbered automatically, and their ids are `q1, q2, …` unless you set `id`.
 

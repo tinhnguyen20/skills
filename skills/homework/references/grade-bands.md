@@ -45,6 +45,9 @@ The build raises any smaller work box up to the minimum in the table (`work-rais
 - **Physics and chemistry:** kinematics graphs, `\\ce{}` equations, stoichiometry with units, data analysis.
 - **Answers:** expect justification. Use `lines: 2–3` or `work: 'L'` with a rubric, and give partial credit for method.
 
+**Languages (any band)**
+- Read `languages.md`. Passages: 30–50 words for K–2, 60–100 for grades 3–5, longer for older students. Instructions use words the child already knows in that language. Keep one new idea per question.
+
 ## Difficulty
 
 - **Easy (review):** one step, familiar forms, friendly numbers, a worked example in the directions if useful.

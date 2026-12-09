@@ -1,6 +1,6 @@
 # homework
 
-Creates and grades K–12 math and science practice worksheets.
+Creates and grades K–12 practice worksheets for math, science and languages (such as Vietnamese).
 
 ## Requirements
 
@@ -16,7 +16,13 @@ Install the skill as described in the [repo README](../../README.md#setup).
 /homework create fractions on a number line for a 3rd grader, on an iPad
 ```
 
-Claude asks about anything your request leaves out: question types, grade, difficulty, and whether it will be done on an iPad or paper.
+Claude asks about anything your request leaves out: the subject (math, science or a language), question types, grade, difficulty, and whether it will be done on an iPad or paper.
+
+```
+/homework create Vietnamese homework for a 4th grade after school program
+```
+
+For a language, the whole sheet is written in that language, in simple words for the child's age. Typed answers keep their accent marks, so `sửa` and `sữa` are marked as different words. Vietnamese is built in. Other languages work through `meta.lang` and `meta.ui`; see `skills/homework/references/languages.md`.
 
 Output goes in `<slug>/` inside the folder you name or the current directory:
 
@@ -47,3 +53,14 @@ This writes, next to the submission, a marked copy with hints for the student (`
 | [PDF](examples/division-decimals-fractions-g5.pdf) · [HTML](examples/division-decimals-fractions-g5.html) | [PDF](examples/division-decimals-fractions-g5-answer-key.pdf) |
 
 GitHub shows HTML files as source. Download one and open it in a browser to try it.
+
+## Example: grade 4 Vietnamese, reading and spelling
+
+Made with `/homework create Vietnamese homework for a 4th grade after school program`. It is printed, so the PDF is the main file.
+
+| Student worksheet (page 1) |
+| --- |
+| <img src="examples/vietnamese-worksheet.png" width="400" alt="First page of a grade 4 Vietnamese worksheet"> |
+| [PDF](examples/vietnamese-g4-di-cho-voi-ba.pdf) · [HTML](examples/vietnamese-g4-di-cho-voi-ba.html) · [Answer key PDF](examples/vietnamese-g4-di-cho-voi-ba-answer-key.pdf) |
+
+For Vietnamese, type answers in the HTML. The PDF is for handwriting, because its built-in form font can't show Vietnamese letters.

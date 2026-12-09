@@ -25,12 +25,16 @@
   function el(tag, attrs, text) { var e = document.createElement(tag); for (var k in attrs || {}) e.setAttribute(k, attrs[k]); if (text) e.textContent = text; return e; }
   function round(v, d) { var f = Math.pow(10, d || 6); return Math.round(v * f) / f; }
 
+  /* words come from the build (render.js writes them to <html data-ui>), so they match the worksheet's language */
+  var UI = {}; try { UI = JSON.parse(document.documentElement.getAttribute('data-ui') || '{}'); } catch (e) { UI = {}; }
+  function T(k, v) { var s = UI[k] || k; for (var n in v || {}) s = s.replace('{' + n + '}', v[n]); return s; }
+
   /* ---------------------------------------------------------- top bar */
   var bar = el('div', { 'class': 'hw-topbar hw-screen-only' });
   var title = el('div', { 'class': 'hw-tb-title' }, document.title);
   var status = el('span', { 'class': 'hw-tb-status' }, '');
-  var fingerBtn = el('button', { 'class': 'hw-btn', type: 'button', title: 'Draw in the work boxes with your finger (Apple Pencil always draws)' }, 'Finger draw: off');
-  var saveBtn = el('button', { 'class': 'hw-btn hw-primary', type: 'button' }, 'Save my work');
+  var fingerBtn = el('button', { 'class': 'hw-btn', type: 'button', title: T('fingerTip') }, T('fingerOff'));
+  var saveBtn = el('button', { 'class': 'hw-btn hw-primary', type: 'button' }, T('save'));
   bar.appendChild(title); bar.appendChild(status); bar.appendChild(fingerBtn); bar.appendChild(saveBtn);
   document.body.insertBefore(bar, document.body.firstChild);
   function setStatus(t) { status.textContent = t; }
@@ -109,7 +113,7 @@
   function setupPad(work) {
     var canvas = el('canvas', { 'class': 'hw-pad hw-screen-only' });
     var tools = el('div', { 'class': 'hw-pad-tools hw-screen-only' });
-    var undo = el('button', { type: 'button' }, 'Undo'), clear = el('button', { type: 'button' }, 'Clear');
+    var undo = el('button', { type: 'button' }, T('undo')), clear = el('button', { type: 'button' }, T('clear'));
     tools.appendChild(undo); tools.appendChild(clear);
     work.appendChild(canvas); work.appendChild(tools);
     var P = { field: work.getAttribute('data-field'), strokes: [], canvas: canvas, work: work, cur: null };
@@ -143,7 +147,7 @@
     var end = function () { if (P.cur) { P.cur = null; changed(); } };
     canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end); canvas.addEventListener('pointerleave', end);
     undo.addEventListener('click', function () { P.strokes.pop(); redraw(P); changed(); });
-    clear.addEventListener('click', function () { if (P.strokes.length && confirm('Clear this work box?')) { P.strokes = []; redraw(P); changed(); } });
+    clear.addEventListener('click', function () { if (P.strokes.length && confirm(T('clearAsk'))) { P.strokes = []; redraw(P); changed(); } });
     P.size = size;
     pads.push(P);
     size();
@@ -223,11 +227,11 @@
   }
 
   function changed() {
-    dirty = true; setStatus('Editing…');
+    dirty = true; setStatus(T('editing'));
     clearTimeout(timer);
     timer = setTimeout(function () {
-      try { localStorage.setItem(STORE, JSON.stringify(snapshot(false))); setStatus('Autosaved ' + clock() + ' · tap Save to keep a copy'); }
-      catch (e) { setStatus('Not saved yet · tap Save my work'); }
+      try { localStorage.setItem(STORE, JSON.stringify(snapshot(false))); setStatus(T('autosaved', { t: clock() })); }
+      catch (e) { setStatus(T('notSaved')); }
     }, 500);
   }
 
@@ -241,7 +245,7 @@
     try { file = new File([out.html], name, { type: 'text/html' }); } catch (e) { /* old browsers */ }
     var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     if (file && touch && navigator.canShare && navigator.canShare({ files: [file] })) {
-      navigator.share({ files: [file], title: name }).then(function () { dirty = false; setStatus('Saved ' + clock() + ' as ' + name); })
+      navigator.share({ files: [file], title: name }).then(function () { dirty = false; setStatus(T('saved', { t: clock(), name: name })); })
         .catch(function (e) { if (e && e.name !== 'AbortError') download(out.html, name); });
       return;
     }
@@ -251,7 +255,7 @@
     var url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
     var a = el('a', { href: url, download: name }); document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 5000);
-    dirty = false; setStatus('Saved ' + clock() + ' as ' + name);
+    dirty = false; setStatus(T('saved', { t: clock(), name: name }));
   }
 
   /* ---------------------------------------------------------- marks from /homework check */
@@ -259,8 +263,8 @@
     if (!M || !M.questions) return;
     document.documentElement.classList.add('hw-has-marks');
     var banner = el('div', { 'class': 'hw-scorebanner hw-screen-only' });
-    banner.innerHTML = '<b>Checked: ' + M.earned + ' / ' + M.total + '</b>' + (M.message ? ' — ' + escapeHTML(M.message) : '') +
-      '<br><span style="color:#5b6573;font-size:15px">Fix the ones marked ✗ or ½, then tap Save my work again.</span>';
+    banner.innerHTML = '<b>' + escapeHTML(T('checked', { a: M.earned, b: M.total })) + '</b>' + (M.message ? ' — ' + escapeHTML(M.message) : '') +
+      '<br><span style="color:#5b6573;font-size:15px">' + escapeHTML(T('fixIt')) + '</span>';
     bar.insertAdjacentElement('afterend', banner);
     Object.keys(M.questions).forEach(function (qid) {
       var q = M.questions[qid], sec = document.querySelector('.hw-q[data-q="' + qid + '"]');
@@ -269,7 +273,7 @@
       sec.classList.add(cls);
       var sym = { right: '✓', wrong: '✗', partial: '½' }[q.result] || '?';
       var box = el('div', { 'class': 'hw-markbox hw-screen-only' });
-      box.innerHTML = '<b>' + sym + ' ' + q.earned + '/' + q.points + '</b><span>' + escapeHTML(q.hint || (q.result === 'right' ? 'Nice work!' : '')) + '</span>';
+      box.innerHTML = '<b>' + sym + ' ' + q.earned + '/' + q.points + '</b><span>' + escapeHTML(q.hint || (q.result === 'right' ? T('niceWork') : '')) + '</span>';
       sec.querySelector('.hw-q-head').insertAdjacentElement('afterend', box);
     });
   }
@@ -283,7 +287,7 @@
   document.addEventListener('change', function (e) { if (e.target.closest && e.target.closest('[data-field]')) changed(); });
   fingerBtn.addEventListener('click', function () {
     fingerMode = !fingerMode;
-    fingerBtn.textContent = 'Finger draw: ' + (fingerMode ? 'on' : 'off');
+    fingerBtn.textContent = T(fingerMode ? 'fingerOn' : 'fingerOff');
     fingerBtn.classList.toggle('hw-on', fingerMode);
     pads.forEach(function (P) { P.canvas.style.touchAction = fingerMode ? 'none' : ''; });
   });
@@ -295,8 +299,8 @@
   try { local = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { local = null; }
   var best = fromFile && fromFile.fields ? fromFile : null;
   if (local && local.fields && (!best || (local.savedAt || '') > (best.savedAt || ''))) best = local;
-  if (best) { restore(best); setStatus('Restored your answers from ' + new Date(best.savedAt).toLocaleString()); }
-  else setStatus('Answers save on this device as you go');
+  if (best) { restore(best); setStatus(T('restored', { t: new Date(best.savedAt).toLocaleString() })); }
+  else setStatus(T('autosaveNote'));
   showMarks(readJSON('hw-marks'));
 
   window.HW = { snapshot: snapshot, serialize: serialize, restore: restore, id: ID };

@@ -29,6 +29,7 @@ import random
 import re
 import sys
 import tempfile
+import unicodedata
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import common as C  # noqa: E402
@@ -118,8 +119,15 @@ def find_key(wid, submission, explicit):
 
 # ------------------------------------------------------------------ answer comparison
 
+def strip_marks(s):
+    """Letters without accent or tone marks (Vietnamese dấu, Spanish tildes): 'ngã' -> 'nga'. đ/Đ have no mark to strip, so map them too."""
+    s = unicodedata.normalize("NFD", s).replace("đ", "d").replace("Đ", "D")
+    return unicodedata.normalize("NFC", "".join(c for c in s if not unicodedata.combining(c)))
+
+
 def norm_text(s):
-    s = htmlmod.unescape(str(s)).lower().strip()
+    # NFC first: an iPad keyboard may send "ã" as a + combining tilde, the key has it as one character
+    s = unicodedata.normalize("NFC", htmlmod.unescape(str(s))).lower().strip()
     s = s.replace("−", "-").replace("–", "-").replace("’", "'")
     s = re.sub(r"\$([^$]*)\$", r"\1", s)
     s = re.sub(r"[\s]+", " ", s)
@@ -309,8 +317,11 @@ def find_misconception(f, student):
     return None
 
 
-def grade_field(f, student):
-    """-> dict(result, earned, note, misconception)"""
+def grade_field(f, student, marks_matter=False):
+    """-> dict(result, earned, note, misconception).
+
+    marks_matter: in a language worksheet (not English) the accent or tone marks are part of the spelling, so an answer with
+    the right letters but wrong marks is wrong, not a wording difference for the reviewer."""
     pts = float(f.get("points") or 0)
     kind = f["kind"]
     blank = student is None or student == "" or student == []
@@ -332,6 +343,9 @@ def grade_field(f, student):
     elif kind == "text":
         cands = [f["answer"], *(f.get("accept") or [])]
         ok = norm_text(student) in {norm_text(c) for c in cands}
+        if not ok and marks_matter and strip_marks(norm_text(student)) in {strip_marks(norm_text(c)) for c in cands}:
+            return {"result": "wrong", "earned": 0.0, "marks_only": True, "misconception": find_misconception(f, student),
+                    "note": "right letters but the accent/tone marks are wrong or missing; write the student_hint in the worksheet's language and point at the marks without giving the answer"}
         if not ok:
             return {"result": "review", "earned": None, "note": "wording differs from the key; judge it", "misconception": find_misconception(f, student)}
     elif kind == "expr":
@@ -527,7 +541,7 @@ def main():
         work_imgs = []
         for f in fields_by_q.get(qid, []):
             student = sub["fields"].get(f["field"])
-            g = grade_field(f, student)
+            g = grade_field(f, student, marks_matter=str((key.get("meta") or {}).get("lang") or "en").lower().split("-")[0] != "en")
             if kind == "pdf" and g["result"] == "blank":
                 g = {"result": "review", "earned": None, "note": "no typed answer; read the handwriting in the crop"}
             entry["fields"].append({"field": f["field"], "kind": f["kind"], "student": student,

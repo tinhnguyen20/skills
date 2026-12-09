@@ -76,7 +76,8 @@ def student_answer_text(q):
 
 
 def base_css():
-    return C.font_face_css("Lexend") + """
+    # all three subsets: a report or hint may contain names and words in any supported language
+    return C.font_face_css("Lexend", subsets=("latin", "latin-ext", "vietnamese")) + """
 @page { size: 8.5in 11in; margin: 0.6in; }
 body { font-family: 'Lexend', Arial, sans-serif; color: #1d2433; font-size: 13px; line-height: 1.45; margin: 0; }
 h1 { font-size: 24px; margin: 0 0 2px; } h2 { font-size: 16px; margin: 22px 0 8px; color: #2a6fdb; }

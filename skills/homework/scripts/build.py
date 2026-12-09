@@ -44,12 +44,14 @@ def guess(spec_text, key):
     return m.group(2) if m else None
 
 
-def compose(view, spec_text, wid, title):
+def compose(view, spec_text, wid, title, lang="en"):
     t = (C.ASSETS / "template.html").read_text(encoding="utf-8")
-    fonts = C.font_face_css("Andika") + "\n" + C.font_face_css("Lexend")
+    subs = C.lang_subsets(lang)
+    fonts = C.font_face_css("Andika", subsets=subs) + "\n" + C.font_face_css("Lexend", subsets=subs)
     build = json.dumps({"view": view, "id": wid})
     parts = {
         "/*__ID__*/": wid,
+        "/*__LANG__*/": html.escape(lang),
         "/*__TITLE__*/": html.escape(title),
         "/*__FONTS__*/": fonts,
         "/*__KATEX_CSS__*/": C.katex_css(None),
@@ -67,13 +69,13 @@ def compose(view, spec_text, wid, title):
     return t
 
 
-def finalize(dom, report, title, slug, wid, view):
+def finalize(dom, report, title, slug, wid, view, lang="en"):
     """Dumped DOM -> deliverable HTML: subset fonts, add runtime (student), drop the report block."""
     if not dom.lstrip().lower().startswith("<!doctype"):
         dom = "<!DOCTYPE html>\n" + dom
     _, dom = C.extract_json_script(dom, "hw-report")
     font = (report.get("band") or {}).get("font", "Lexend")
-    dom = re.sub(r'<style id="hw-fonts">.*?</style>', lambda _: f'<style id="hw-fonts">{C.font_face_css(font)}</style>', dom, count=1, flags=re.S)
+    dom = re.sub(r'<style id="hw-fonts">.*?</style>', lambda _: f'<style id="hw-fonts">{C.font_face_css(font, subsets=C.lang_subsets(lang))}</style>', dom, count=1, flags=re.S)
     fams = C.katex_families_used(dom)
     dom = re.sub(r'<style id="hw-katex">.*?</style>', lambda _: f'<style id="hw-katex">{C.katex_css(fams) if fams else ""}</style>', dom, count=1, flags=re.S)
     head_extra = f'<meta name="homework-slug" content="{html.escape(slug)}">\n<meta name="generator" content="homework skill">\n'
@@ -144,7 +146,7 @@ def pdf_name(field):
     return field.replace(".", "-")
 
 
-def add_form_fields(pdf_path, layout, wid, title, font_pt):
+def add_form_fields(pdf_path, layout, wid, title, font_pt, typed_text=True):
     from pypdf import PdfReader, PdfWriter
     from pypdf.generic import (ArrayObject, BooleanObject, DictionaryObject, FloatObject, NameObject,
                                NumberObject, TextStringObject)
@@ -159,9 +161,11 @@ def add_form_fields(pdf_path, layout, wid, title, font_pt):
     entries = []
     for q in layout["questions"]:
         for f in q["fields"]:
-            if f["kind"] in ("text", "textarea", "select"):
+            # The PDF's built-in form font is Latin-1. For other alphabets (Vietnamese marks, Cyrillic, ...)
+            # typed text would show as blanks, so those answers are handwritten on the PDF and typed in the HTML.
+            if f["kind"] == "select" or (typed_text and f["kind"] in ("text", "textarea")):
                 entries.append((q["page"], f))
-    for f in layout.get("header", []):
+    for f in layout.get("header", []) if typed_text else []:
         entries.append((f.get("page", 0), f))
     names = {}
     for page_i, f in entries:
@@ -258,6 +262,7 @@ def main():
     if re.search(r"</script", spec_text, re.I):
         sys.exit("error: worksheet.js contains '</script'; write '<\\/script' instead")
     title = guess(spec_text, "title") or "Worksheet"
+    lang = (guess(spec_text, "lang") or "en").lower()
     slug = slugify(a.slug or guess(spec_text, "slug") or title)
     work = pathlib.Path(a.work).expanduser().resolve() if a.work else spec_path.parent
     base = pathlib.Path(a.out).expanduser().resolve() / slug
@@ -280,7 +285,7 @@ def main():
     srcs = {}
     for view in ("student", "key"):
         p = build_dir / f"{view}.src.html"
-        p.write_text(compose(view, spec_text, wid, re.sub(r"\$", "", title)), encoding="utf-8")
+        p.write_text(compose(view, spec_text, wid, re.sub(r"\$", "", title), lang), encoding="utf-8")
         srcs[view] = p
     with cf.ThreadPoolExecutor(2) as ex:
         doms = dict(zip(srcs, ex.map(lambda v: C.dump_dom(chrome, srcs[v].as_uri()), srcs)))
@@ -325,8 +330,8 @@ def main():
                 C.save_registry(reg)
             warnings.append({"type": "new-id", "message": f"the worksheet changed, so its id is now {wid} (was {previous}); hand out the new files"})
 
-    student_html = finalize(doms["student"], srep, title, slug, wid, "student")
-    key_html = finalize(doms["key"], krep, title, slug, wid, "key")
+    student_html = finalize(doms["student"], srep, title, slug, wid, "student", lang)
+    key_html = finalize(doms["key"], krep, title, slug, wid, "key", lang)
     shtml = student_dir / f"{slug}.html"
     khtml = teacher_dir / f"{slug}-answer-key.html"
     shtml.write_text(student_html, encoding="utf-8")
@@ -350,7 +355,8 @@ def main():
         if size != (8.5, 11.0):
             warnings.append({"type": "pdf-size", "message": f"student PDF page is {size[0]}x{size[1]} in"})
         font_pt = srep["band"].get("font") and {"k2": 16, "g35": 13.5, "g68": 12, "g912": 11}.get(srep["band"]["id"], 12)
-        pdf_names = add_form_fields(spdf, srep["layout"], wid, re.sub(r"\$", "", title), font_pt)
+        pdf_names = add_form_fields(spdf, srep["layout"], wid, re.sub(r"\$", "", title), font_pt,
+                                    typed_text=lang.split("-")[0] in C.LATIN1_LANGS)
         shots = previews(spdf, "student", work / "previews", a.zoom) + previews(kpdf, "key", work / "previews", a.zoom)
 
     key = krep.get("key") or {}

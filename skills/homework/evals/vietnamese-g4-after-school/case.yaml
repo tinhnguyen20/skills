@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: vietnamese-g4-after-school
+expected_outcome: |
+  A printable grade 4 Vietnamese worksheet written entirely in simple Vietnamese a nine-year-old can follow, with a reading passage, accent-mark (dấu hỏi / dấu ngã) practice, grammar, and sentence writing, plus an answer key; builds with 0 errors.

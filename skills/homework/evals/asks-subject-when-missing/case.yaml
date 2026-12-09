@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: asks-subject-when-missing
+expected_outcome: |
+  With no subject given, the skill asks which subject (math, science or a language), offering a language as an option, in plain friendly wording, before writing anything.

@@ -89,6 +89,41 @@
   }
   function plain(text) { return text === undefined || text === null ? '' : String(text); }
 
+  /* ------------------------------------------------------------ words the student sees
+     meta.lang picks a table; meta.ui overrides single entries (that is how any other language is added).
+     The resolved table is written to <html data-ui> so runtime.js uses the same words. */
+  const UI = {
+    en: {
+      grade: 'Grade', name: 'Name', date: 'Date', score: 'Score', answer: 'Answer:', pt: 'pt', pts: 'pts',
+      showWork: 'Show your work', showWorkHere: 'Show your work here.', wordBank: 'Word bank:',
+      minutes: 'About {n} min', questions: '{n} questions', points: '{n} points', page: 'Page {i} of {n}',
+      plotLine1: 'Mark your point on the number line.', plotLineN: 'Mark your points on the number line.',
+      plotTwoLine: 'Plot two points, then draw the line through them.', plotSegment: 'Plot both endpoints and connect them.', plotGrid: 'Plot your points on the grid.',
+      // used by runtime.js
+      save: 'Save my work', fingerOn: 'Finger draw: on', fingerOff: 'Finger draw: off', fingerTip: 'Draw in the work boxes with your finger (Apple Pencil always draws)',
+      undo: 'Undo', clear: 'Clear', clearAsk: 'Clear this work box?', editing: 'Editing…', autosaved: 'Autosaved {t} · tap Save to keep a copy',
+      notSaved: 'Not saved yet · tap Save my work', saved: 'Saved {t} as {name}', restored: 'Restored your answers from {t}', autosaveNote: 'Answers save on this device as you go',
+      checked: 'Checked: {a} / {b}', fixIt: 'Fix the ones marked ✗ or ½, then tap Save my work again.', niceWork: 'Nice work!',
+    },
+    vi: {
+      grade: 'Lớp', name: 'Tên', date: 'Ngày', score: 'Điểm', answer: 'Trả lời:', pt: 'điểm', pts: 'điểm',
+      showWork: 'Em làm bài ở đây', showWorkHere: 'Em viết vào đây nhé.', wordBank: 'Các từ gợi ý:',
+      minutes: 'Khoảng {n} phút', questions: '{n} câu', points: '{n} điểm', page: 'Trang {i}/{n}',
+      plotLine1: 'Chấm điểm của em lên tia số.', plotLineN: 'Chấm các điểm của em lên tia số.',
+      plotTwoLine: 'Chấm hai điểm rồi vẽ đường thẳng đi qua hai điểm đó.', plotSegment: 'Chấm hai đầu mút rồi nối lại.', plotGrid: 'Chấm các điểm lên lưới ô vuông.',
+      save: 'Lưu bài làm', fingerOn: 'Vẽ bằng ngón tay: bật', fingerOff: 'Vẽ bằng ngón tay: tắt', fingerTip: 'Vẽ vào ô làm bài bằng ngón tay (bút Apple Pencil luôn vẽ được)',
+      undo: 'Quay lại', clear: 'Xóa', clearAsk: 'Xóa hết trong ô này?', editing: 'Đang viết…', autosaved: 'Đã tự lưu lúc {t} · bấm Lưu bài làm để giữ một bản',
+      notSaved: 'Chưa lưu được · bấm Lưu bài làm', saved: 'Đã lưu lúc {t} với tên {name}', restored: 'Đã lấy lại bài làm của em lúc {t}', autosaveNote: 'Bài làm tự lưu trên máy này khi em viết',
+      checked: 'Đã chấm: {a} / {b}', fixIt: 'Em sửa những câu có dấu ✗ hoặc ½, rồi bấm Lưu bài làm lần nữa nhé.', niceWork: 'Giỏi lắm!',
+    },
+  };
+  function T(key, vars) {
+    let s = (R && R.ui && R.ui[key]) ?? UI.en[key] ?? key;
+    for (const [k, v] of Object.entries(vars || {})) s = s.replace('{' + k + '}', v);
+    return s;
+  }
+  const ptsText = (n) => `${n} ${n === 1 ? T('pt') : T('pts')}`;
+
   /* ------------------------------------------------------------ spec normalisation + validation */
   function err(type, q, message) { R.errors.push({ type, q: q && q.id, message }); }
   function warn(type, q, message) { R.warnings.push({ type, q: q && q.id, message }); }
@@ -281,7 +316,7 @@
     if (t === 'short' || t === 'math') {
       need(item.answer !== undefined && item.answer !== '', `${base}: missing answer`);
       const row = h('div', { class: 'hw-answer-row' });
-      if (item.label !== false) row.append(h('span', { class: 'hw-ans-label', html: rich(item.label ?? (item.lines > 1 ? '' : 'Answer:')) }));
+      if (item.label !== false) row.append(h('span', { class: 'hw-ans-label', html: rich(item.label ?? (item.lines > 1 ? '' : T('answer'))) }));
       const numeric = t === 'short' && (item.numeric ?? typeof item.answer === 'number');
       const width = item.width ? `${item.width}em` : `${(t === 'math' ? 12 : numeric ? 6.5 : 14) * R.band.wide}em`;
       if (item.lines > 1) {
@@ -396,7 +431,7 @@
         if (P.mode === 'segment' && px.length >= 2) g.append('line').attr('x1', px[0][0]).attr('y1', px[0][1]).attr('x2', px[1][0]).attr('y2', px[1][1]).attr('stroke', FIG().KEY).attr('stroke-width', 3);
         px.forEach(([x, y]) => g.append('circle').attr('cx', x).attr('cy', y).attr('r', 8).attr('fill', FIG().KEY).attr('stroke', '#fff').attr('stroke-width', 2));
       }
-      const tip = item.hint ?? (S.dims === 1 ? (P.max > 1 ? 'Mark your points on the number line.' : 'Mark your point on the number line.') : (P.mode === 'line' ? 'Plot two points, then draw the line through them.' : P.mode === 'segment' ? 'Plot both endpoints and connect them.' : 'Plot your points on the grid.'));
+      const tip = item.hint ?? (S.dims === 1 ? (P.max > 1 ? T('plotLineN') : T('plotLine1')) : (P.mode === 'line' ? T('plotTwoLine') : P.mode === 'segment' ? T('plotSegment') : T('plotGrid')));
       container.append(h('div', { class: 'hw-hint', html: rich(tip) }));
       addField({ field: base, q: q.id, kind: 'plot', mode: P.mode, dims: S.dims, answer: a, tol: item.tol ?? (map.snap ? map.snap / 2 : (S.x.domain()[1] - S.x.domain()[0]) / 40), points: pts });
       return;
@@ -418,7 +453,7 @@
       });
       if (item.bank) {
         const words = Array.isArray(item.bank) ? item.bank : labels.map((l) => dispVal(l.answer)).concat(item.extra || []).sort((a, b) => a.localeCompare(b));
-        container.prepend(h('div', { class: 'hw-wordbank' }, h('span', { class: 'hw-ans-label' }, 'Word bank:'), words.map((w) => h('span', { class: 'hw-chip', html: rich(w) }))));
+        container.prepend(h('div', { class: 'hw-wordbank' }, h('span', { class: 'hw-ans-label' }, T('wordBank')), words.map((w) => h('span', { class: 'hw-chip', html: rich(w) }))));
       }
       return;
     }
@@ -438,7 +473,7 @@
     renderAnswer(item, base, q, container, figsInfo);
     const wh = workHeight(item);
     if (wh && R.view !== 'key') {
-      const label = item.workLabel ?? (item.type === 'work' ? (item.workPrompt || 'Show your work here.') : 'Show your work');
+      const label = item.workLabel ?? (item.type === 'work' ? (item.workPrompt || T('showWorkHere')) : T('showWork'));
       if (R.view !== 'key') container.append(h('div', { class: 'hw-work', 'data-field': `${base}.work`, style: { height: wh + 'px' } }, h('span', { class: 'hw-work-label' }, label)));
       if (item.type !== 'work') R.fields.push({ field: `${base}.work`, q: q.id, kind: 'work', points: 0 });
     }
@@ -451,7 +486,7 @@
     const head = h('div', { class: 'hw-q-head' },
       h('div', { class: 'hw-num' }, String(q.number)),
       h('div', { class: 'hw-prompt', html: rich(q.prompt ?? '') }),
-      R.meta.showPoints ? h('div', { class: 'hw-pts' }, `${q.points} pt${q.points === 1 ? '' : 's'}`) : null);
+      R.meta.showPoints ? h('div', { class: 'hw-pts' }, ptsText(q.points)) : null);
     el.append(head);
     const body = h('div', { class: 'hw-q-body' });
     el.append(body);
@@ -465,7 +500,7 @@
       for (const p of q.parts) {
         const pe = h('div', { class: 'hw-part' },
           h('div', { class: 'hw-part-head' }, h('span', { class: 'hw-part-letter' }, p.letter + ')'), h('span', { class: 'hw-part-prompt', html: rich(p.prompt ?? '') }),
-            R.meta.showPoints ? h('span', { class: 'hw-pts hw-part-pts' }, `${p.points} pt${p.points === 1 ? '' : 's'}`) : null));
+            R.meta.showPoints ? h('span', { class: 'hw-pts hw-part-pts' }, ptsText(p.points)) : null));
         const pb = h('div', { class: 'hw-part-body' });
         pe.append(pb);
         work += buildItem(p, `${q.id}.${p.letter}`, q, pb);
@@ -505,27 +540,32 @@
   /* ------------------------------------------------------------ header / sections / bank */
   function buildHeader(stats) {
     const m = R.meta, key = R.view === 'key';
-    const kicker = [`Grade ${String(m.grade).toUpperCase() === 'K' ? 'K' : m.grade}`, m.subject && m.subject[0].toUpperCase() + m.subject.slice(1), m.topic].filter(Boolean).join(' · ');
-    const metaBits = [m.minutes ? `About ${m.minutes} min` : null, `${stats.count} questions`, m.showPoints ? `${stats.points} points` : null].filter(Boolean).join(' · ');
+    const kicker = [`${T('grade')} ${String(m.grade).toUpperCase() === 'K' ? 'K' : m.grade}`, m.subject && m.subject[0].toUpperCase() + m.subject.slice(1), m.topic].filter(Boolean).join(' · ');
+    const metaBits = [m.minutes ? T('minutes', { n: m.minutes }) : null, T('questions', { n: stats.count }), m.showPoints ? T('points', { n: stats.points }) : null].filter(Boolean).join(' · ');
     const el = h('header', { class: 'hw-block hw-header' },
       h('div', { class: 'hw-head-top' },
         h('div', {}, h('div', { class: 'hw-kicker' }, key ? h('span', { class: 'hw-key-badge' }, 'Answer key') : null, kicker),
           h('h1', { class: 'hw-title', html: rich(m.title) }), m.subtitle ? h('div', { class: 'hw-subtitle', html: rich(m.subtitle) }) : null),
         h('div', { class: 'hw-head-meta' }, metaBits)));
     if (!key) el.append(h('div', { class: 'hw-name-row' },
-      h('label', { class: 'hw-name' }, 'Name', h('input', { class: 'hw-line', 'data-field': '_name', type: 'text', autocomplete: 'off', 'aria-label': 'name' })),
-      h('label', { class: 'hw-date' }, 'Date', h('input', { class: 'hw-line', 'data-field': '_date', type: 'text', autocomplete: 'off', 'aria-label': 'date' })),
-      m.showPoints ? h('div', { class: 'hw-scorebox' }, 'Score', h('span', { class: 'hw-score-line' }), `/ ${stats.points}`) : null));
+      h('label', { class: 'hw-name' }, T('name'), h('input', { class: 'hw-line', 'data-field': '_name', type: 'text', autocomplete: 'off', 'aria-label': 'name' })),
+      h('label', { class: 'hw-date' }, T('date'), h('input', { class: 'hw-line', 'data-field': '_date', type: 'text', autocomplete: 'off', 'aria-label': 'date' })),
+      m.showPoints ? h('div', { class: 'hw-scorebox' }, T('score'), h('span', { class: 'hw-score-line' }), `/ ${stats.points}`) : null));
     if (m.directions && !key) el.append(h('div', { class: 'hw-directions', html: rich(m.directions) }));
     if (key && m.objectives) el.append(h('div', { class: 'hw-directions', html: '<strong>Goals:</strong> ' + rich([].concat(m.objectives).join('; ')) + (m.standards ? ` &nbsp;·&nbsp; <strong>Standards:</strong> ${esc([].concat(m.standards).join(', '))}` : '') }));
     return el;
   }
 
   function buildSection(s) {
-    if (!s.title && !s.instructions) return null;
+    if (!s.title && !s.instructions && !s.passage) return null;
+    // passage: a short text to read, shown in a box. Blank lines start new paragraphs.
+    const passage = s.passage ? h('div', { class: 'hw-passage' },
+      s.passageTitle ? h('div', { class: 'hw-passage-title', html: rich(s.passageTitle) }) : null,
+      String(s.passage).trim().split(/\n\s*\n/).map((para) => h('p', { html: rich(para) }))) : null;
     return h('div', { class: 'hw-block hw-section', 'data-keep-next': '1' },
       s.title ? h('h2', { html: rich(s.title) }) : null,
-      s.instructions ? h('div', { class: 'hw-section-ins', html: rich(s.instructions) }) : null);
+      s.instructions ? h('div', { class: 'hw-section-ins', html: rich(s.instructions) }) : null,
+      passage);
   }
 
   function buildBank(allQ) {
@@ -645,6 +685,10 @@
       for (const e of window.__HW_ERRS || []) report.errors.push({ type: 'script-error', message: e });
       const { meta, sections, count } = normalizeSpec(spec);
       R.meta = meta;
+      const lang = String(meta.lang || 'en').toLowerCase();
+      R.ui = Object.assign({}, UI.en, UI[lang.split('-')[0]] || {}, meta.ui || {});
+      document.documentElement.setAttribute('lang', lang);
+      document.documentElement.setAttribute('data-ui', JSON.stringify(R.ui));
       const band = R.band = bandOf(meta.grade);
       const root = document.documentElement;
       const vars = { '--font': `'${band.font}'`, '--fs': band.fs + 'px', '--small': band.small + 'px', '--h1': band.h1 + 'px', '--h2': band.h2 + 'px', '--num': band.num + 'px', '--num-size': band.numSize + 'px', '--lh': band.lh, '--box': band.box + 'px', '--rule': band.rule + 'px', '--gap': band.gap + 'px', '--bubble': band.bubble + 'px', '--accent': band.accent, '--accent-light': band.accentLight };
@@ -670,7 +714,7 @@
       const pages = paginate(doc, blocks);
       const title = plain(meta.title).replace(/\$/g, '');
       pages.forEach(({ page }, i) => page.append(h('div', { class: 'hw-footer' },
-        h('span', {}, build.view === 'key' ? `ANSWER KEY · ${title}` : title), h('span', { class: 'hw-id' }, build.id), h('span', {}, `Page ${i + 1} of ${pages.length}`))));
+        h('span', {}, build.view === 'key' ? `ANSWER KEY · ${title}` : title), h('span', { class: 'hw-id' }, build.id), h('span', {}, T('page', { i: i + 1, n: pages.length })))));
       document.querySelectorAll('.katex-error').forEach((e) => report.errors.push({ type: 'latex', message: `KaTeX could not render: ${e.textContent.slice(0, 80)}` }));
 
       report.layout = layoutChecks(pages);
